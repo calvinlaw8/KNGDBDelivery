@@ -28,6 +28,7 @@ __pycache__/
 
 # 仓库内部协作与测试记录，不纳入客户交付包
 AGENTS.md
+Automation_Script/Deploy/run_test.sh
 自动化部署测试流程.md
 操作日志.md
 部署代码风险清单.md

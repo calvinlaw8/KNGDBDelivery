@@ -48,7 +48,6 @@ check_expected_layout() {
   local path
   for path in \
     "${SCRIPT_DIR}/init_ansible.sh" \
-    "${SCRIPT_DIR}/run_test.sh" \
     "${SCRIPT_DIR}/verify_delivery.sh" \
     "${SCRIPT_DIR}/validate_deb_payloads.sh" \
     "${PLAYBOOK_ROOT}/group_vars/all.yml" \
@@ -107,6 +106,7 @@ check_customer_internal_files() {
   tracked=$(git -C "${DELIVERY_ROOT}" ls-files -- \
     'Agent授权/**' \
     '.workbuddy/**' \
+    'Automation_Script/Deploy/run_test.sh' \
     'workbuddy意见.md' \
     '操作日志.md' \
     '自动化部署测试流程.md' \
