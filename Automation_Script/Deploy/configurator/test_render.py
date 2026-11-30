@@ -104,6 +104,17 @@ class RenderTests(unittest.TestCase):
         self.assertIn('"role": "primary"', files["playbooks/group_vars/mysql.yml"])
         self.assertNotIn('redis_password: "CHANGE_ME"', files["playbooks/group_vars/redis.yml"])
 
+    def test_group_vars_use_configured_management_user_for_package_paths(self):
+        self.config["ssh"]["management_user"] = "ansible-admin"
+        files = render_files(self.config, Path("/tmp/project"), Path("/tmp/runtime"), TEMPLATES)
+        all_text = files["playbooks/group_vars/all.yml"]
+        mongodb_text = files["playbooks/group_vars/mongodb.yml"]
+        mysql_text = files["playbooks/group_vars/mysql.yml"]
+        self.assertIn('staging_dir: "/home/ansible-admin/pkg"', all_text)
+        self.assertIn('mongodb_pkg_dir: "/home/ansible-admin/pkg/mongodb"', mongodb_text)
+        self.assertIn('mysql_pkg_dir: "/home/ansible-admin/pkg/mysql"', mysql_text)
+        self.assertNotIn("/home/sysadmin/", all_text + mongodb_text + mysql_text)
+
     def test_invalid_config_is_not_rendered(self):
         self.config["components"]["mysql"]["service"]["vip_prefix"] = 0
         with self.assertRaises(RenderError):

@@ -3,7 +3,7 @@
 # ============================================================
 
 # Ansible-01 暂存目录（离线包 SCP 上传后的落地路径）
-staging_dir: "/home/sysadmin/pkg"
+staging_dir: "CHANGE_ME"
 
 # 各组件离线包子目录
 redis_pkg_dir:    "{{ staging_dir }}/redis"
