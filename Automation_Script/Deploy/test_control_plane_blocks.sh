@@ -63,6 +63,16 @@ merge_blocks() {
     ' "$candidate" > "$next"
     mv "$next" "$candidate"
   done
+
+  if [[ "$kind" == inventory ]]; then
+    for component in $selected; do
+      if ! grep -Fqx "[$component]" "$candidate"; then
+        cat "$WORK_DIR/fragments/inventory-$component" >> "$candidate"
+      fi
+      grep -Fqx "[$component]" "$candidate" ||
+        fail "组件 inventory 缺少受管组：[$component]"
+    done
+  fi
 }
 
 validate_markers() {
@@ -113,6 +123,28 @@ cat > "$WORK_DIR/fragments/inventory-mongodb" <<'EOF'
 [mongodb]
 10.20.14.47
 # END ECOPILOT_COMPONENT mongodb
+EOF
+cat > "$WORK_DIR/fragments/hosts-rabbitmq" <<'EOF'
+# BEGIN ECOPILOT_COMPONENT rabbitmq
+10.20.14.44      rabbitmq-1
+# END ECOPILOT_COMPONENT rabbitmq
+EOF
+cat > "$WORK_DIR/fragments/inventory-rabbitmq" <<'EOF'
+# BEGIN ECOPILOT_COMPONENT rabbitmq
+[rabbitmq]
+10.20.14.44
+# END ECOPILOT_COMPONENT rabbitmq
+EOF
+cat > "$WORK_DIR/fragments/hosts-mysql" <<'EOF'
+# BEGIN ECOPILOT_COMPONENT mysql
+10.20.14.50      mysql-1
+# END ECOPILOT_COMPONENT mysql
+EOF
+cat > "$WORK_DIR/fragments/inventory-mysql" <<'EOF'
+# BEGIN ECOPILOT_COMPONENT mysql
+[mysql]
+10.20.14.50
+# END ECOPILOT_COMPONENT mysql
 EOF
 
 : > "$WORK_DIR/hosts"
@@ -188,8 +220,8 @@ merge_blocks "$WORK_DIR/legacy-inventory" inventory "$WORK_DIR/legacy-inventory.
 assert_contains "$WORK_DIR/legacy-inventory.candidate" '[monitoring]'
 assert_contains "$WORK_DIR/legacy-inventory.candidate" '10.20.14.60'
 assert_not_contains "$WORK_DIR/legacy-inventory.candidate" '[db_all:children]'
-assert_not_contains "$WORK_DIR/legacy-inventory.candidate" '10.20.14.44'
-assert_not_contains "$WORK_DIR/legacy-inventory.candidate" '10.20.14.50'
+assert_contains "$WORK_DIR/legacy-inventory.candidate" '[rabbitmq]'
+assert_contains "$WORK_DIR/legacy-inventory.candidate" '[mysql]'
 pass '旧版 inventory 全量迁移清除受管组并保留非受管组'
 
 cat > "$WORK_DIR/duplicate-hosts" <<'EOF'
@@ -215,6 +247,20 @@ if validate_markers "$WORK_DIR/duplicate-markers"; then
   fail '重复组件标记未被拒绝'
 fi
 pass '重复组件标记被拒绝'
+
+cat > "$WORK_DIR/full-inventory" <<'EOF'
+# existing non-managed line
+[monitoring]
+10.20.14.60
+EOF
+merge_blocks "$WORK_DIR/full-inventory" inventory "$WORK_DIR/full-inventory.candidate" 'redis rabbitmq mongodb mysql' 4
+rebuild_inventory "$WORK_DIR/full-inventory.candidate"
+for component in redis rabbitmq mongodb mysql; do
+  assert_contains "$WORK_DIR/full-inventory.candidate.final" "[$component]"
+done
+assert_contains "$WORK_DIR/full-inventory.candidate.final" '[monitoring]'
+assert_contains "$WORK_DIR/full-inventory.candidate.final" '10.20.14.60'
+pass '四组件全量 inventory 生成所有组件组并保留非受管内容'
 
 if grep -Fq 'exec env PYTHONDONTWRITEBYTECODE=1' "$SCRIPT_DIR/install.sh"; then
   fail '工作台入口仍使用 exec 强制替换终端流程'

@@ -754,6 +754,15 @@ merge_blocks() {
     ' "$candidate" > "$next"
     mv "$next" "$candidate"
   done
+  if [[ "$kind" == inventory ]]; then
+    for component in $selected; do
+      if ! grep -Fqx "[$component]" "$candidate"; then
+        cat "$fragments_dir/inventory-$component" >> "$candidate"
+      fi
+      grep -Fqx "[$component]" "$candidate" ||
+        { echo "组件 inventory 缺少受管组：[$component]" >&2; exit 1; }
+    done
+  fi
 }
 validate_markers() {
   file="$1"
