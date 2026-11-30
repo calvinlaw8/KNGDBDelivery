@@ -40,15 +40,15 @@
             if (db.getUser('{{ mongodb_admin_user }}') == null) {
               db.createUser({
                 user: '{{ mongodb_admin_user }}',
-                pwd: process.env.MONGODB_PASSWORD,
+                pwd: Buffer.from(process.env.MONGODB_PASSWORD_B64, 'base64').toString(),
                 roles: [{role: 'root', db: 'admin'}]
               })
             } else {
-              db.updateUser('{{ mongodb_admin_user }}', {pwd: process.env.MONGODB_PASSWORD})
+              db.updateUser('{{ mongodb_admin_user }}', {pwd: Buffer.from(process.env.MONGODB_PASSWORD_B64, 'base64').toString()})
             }
           "
       environment:
-        MONGODB_PASSWORD: "{{ mongodb_admin_password }}"
+        MONGODB_PASSWORD_B64: "{{ mongodb_admin_password | b64encode }}"
       become: false
       no_log: true
 
