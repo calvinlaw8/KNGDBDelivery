@@ -221,7 +221,7 @@ if grep -Fq 'exec env PYTHONDONTWRITEBYTECODE=1' "$SCRIPT_DIR/install.sh"; then
 fi
 grep -Fq 'for selected in ${parsed[@]+"${parsed[@]}"}' "$SCRIPT_DIR/install.sh" ||
   fail '组件选择数组缺少 Bash 3.2 安全展开'
-pass '工作台退出后保留终端回退且组件数组兼容 Bash 3.2'
+pass '工作台失败时允许终端回退且组件数组兼容 Bash 3.2'
 
 selected_result=$(printf 'redis,rabbitmq\n' | /bin/bash -c '
   set -euo pipefail

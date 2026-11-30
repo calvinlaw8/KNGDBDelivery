@@ -13,6 +13,48 @@ INSTALL = DEPLOY_DIR / "install.sh"
 
 
 class InstallBridgeTests(unittest.TestCase):
+    def test_workbench_normal_exit_stops_terminal_fallback(self):
+        install_text = INSTALL.read_text(encoding="utf-8")
+        self.assertIn("if start_workbench; then", install_text)
+        self.assertIn("为避免重复变更，本轮不进入终端配置菜单", install_text)
+        self.assertIn("return 1", install_text)
+        script = r'''
+source "$2"
+if start_workbench; then
+  printf 'terminal-fallback=forbidden\n'
+  exit 0
+fi
+printf 'terminal-fallback=allowed\n'
+'''
+        with tempfile.TemporaryDirectory() as parent:
+            fake_bin = Path(parent) / "bin"
+            fake_bin.mkdir()
+            fake_python = fake_bin / "python3"
+            fake_python.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+            fake_python.chmod(0o755)
+            completed = subprocess.run(
+                ["/bin/bash", "-c", script, "test-workbench-exit", str(parent), str(INSTALL)],
+                cwd=str(DEPLOY_DIR.parent.parent),
+                check=False,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "PATH": str(fake_bin) + ":/usr/bin:/bin:/usr/sbin:/sbin", "PYTHONDONTWRITEBYTECODE": "1"},
+            )
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertIn("terminal-fallback=forbidden", completed.stdout)
+
+            fake_python.write_text("#!/bin/bash\nexit 7\n", encoding="utf-8")
+            completed = subprocess.run(
+                ["/bin/bash", "-c", script, "test-workbench-failure", str(parent), str(INSTALL)],
+                cwd=str(DEPLOY_DIR.parent.parent),
+                check=False,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "PATH": str(fake_bin) + ":/usr/bin:/bin:/usr/sbin:/sbin", "PYTHONDONTWRITEBYTECODE": "1"},
+            )
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertIn("terminal-fallback=allowed", completed.stdout)
+
     def test_install_function_renders_complete_runtime(self):
         script = r'''
 source "$2"

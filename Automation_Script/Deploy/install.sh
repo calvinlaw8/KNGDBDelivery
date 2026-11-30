@@ -68,10 +68,13 @@ start_workbench() {
   info "正在启动本机网页配置工作台"
   printf '请在浏览器中填写配置、执行连接预检，并在页面内确认生成和部署。\n'
   printf '终端仅显示本地 URL 与一次性配对码；按 Ctrl-C 可停止工作台。\n\n'
-  if ! env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="${SCRIPT_DIR}${PYTHONPATH:+:${PYTHONPATH}}" \
+  if env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="${SCRIPT_DIR}${PYTHONPATH:+:${PYTHONPATH}}" \
     "${python_bin}" -m configurator workbench; then
-    warn "网页配置工作台已退出；可继续使用终端配置菜单"
+    info "网页配置工作台已正常退出；为避免重复变更，本轮不进入终端配置菜单"
+    return 0
   fi
+  warn "网页配置工作台启动或运行失败；可继续使用终端配置菜单"
+  return 1
 }
 
 ask() {
@@ -762,7 +765,9 @@ main() {
   warn "本方式仅适用于受控部署网络。"
   warn "不建议在不可信网络中执行。"
   refresh_current_generation || show_legacy_config_gate
-  start_workbench
+  if start_workbench; then
+    exit 0
+  fi
 
   printf '\n'
   printf '本向导将配置 Redis、RabbitMQ、MongoDB、MySQL 四套三节点服务，并通过离线 Ansible 完成部署。\n'
