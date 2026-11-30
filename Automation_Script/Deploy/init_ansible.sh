@@ -326,7 +326,7 @@ step0_verify_offline_assets() {
   local required_files=(
     "${PKG_ROOT}/ansible/ansible-13.6.0-py3-none-any.whl"
     "${PKG_ROOT}/ansible/ansible_core-2.20.5-py3-none-any.whl"
-    "${PKG_ROOT}/pip/pip-26.1-py3-none-any.whl"
+    "${PKG_ROOT}/pip/pip-26.1.1-py3-none-any.whl"
     "${PKG_ROOT}/sshpass/sshpass_1.09-1_amd64.deb"
   )
   local asset
