@@ -45,6 +45,7 @@ check_required_paths() {
     "${COMPATIBILITY_MANIFEST}" \
     "${AUTOMATION_MANIFEST}" \
     "${DELIVERY_ROOT}/兼容矩阵.md" \
+    "${DELIVERY_ROOT}/交付状态.md" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/init_ansible.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/validate_deb_payloads.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/test_o205_compatibility.sh" \
@@ -177,6 +178,7 @@ check_customer_document_consistency() {
   local document old_wording
   local documents=(
     "${DELIVERY_ROOT}/README.md"
+    "${DELIVERY_ROOT}/交付状态.md"
     "${DELIVERY_ROOT}/Automation_Script/Deploy/部署向导说明.md"
     "${DELIVERY_ROOT}/版本清单与SHA256.md"
   )
@@ -184,6 +186,8 @@ check_customer_document_consistency() {
     '首次交互向导当前仍要求录入四个组件的完整拓扑'
     '首次局部部署也必须填写四个组件的完整有效拓扑'
     '首次局部录入必须等待 hosts 和 inventory 的增量合并能力完成后才会提供'
+    '四类组件 HA 故障验收完成'
+    '所有 P0 均已完成且可生产交付'
   )
 
   for document in "${documents[@]}"; do
@@ -197,6 +201,16 @@ check_customer_document_consistency() {
       fi
     done
   done
+
+  local status_document="${DELIVERY_ROOT}/交付状态.md"
+  for required in '基线版本：`v5.0.5`' '状态：候选修正版本，未完成生产现场验收' '不替代生产现场验收' 'cleanup/rebuild' '未修正 P0 前不得生产交付';
+  do
+    grep -Fq -- "${required}" "${status_document}" 2>/dev/null ||
+      fail "交付状态缺少必需口径：${required}"
+  done
+  if grep -nE '/Users/clavin|KNG-POS|KNGDBDelivery|交付[一-十]+|/var/folders' "${status_document}" >/dev/null 2>&1; then
+    fail "交付状态包含开发机、内部仓库或历史交付编号"
+  fi
 }
 
 check_configurator() {

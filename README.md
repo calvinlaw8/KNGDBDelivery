@@ -312,3 +312,4 @@ find 离线安装包 -type f -print0 | sort -z | xargs -0 shasum -a 256 > sha256
 ## 10. 相关文档
 
 - [版本清单与SHA256.md](版本清单与SHA256.md)
+- [交付状态.md](交付状态.md)
