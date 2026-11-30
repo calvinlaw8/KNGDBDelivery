@@ -1,0 +1,14 @@
+ff6ff15c6a37fda07dc7400207e17e93727b24173ca48c068b3311a50d75ecc3  Automation_Script/Deploy/pkg/ansible/ansible_core-2.20.5-py3-none-any.whl
+d011ee5f895ca68b4670e39b910cee447b416a00a3e8d1bd599f4a6dff32ff12  Automation_Script/Deploy/pkg/ansible/ansible-13.6.0-py3-none-any.whl
+3e17ed538242334bf70832644a32a7aae3d83b57567f9fd60a26257e992b79ba  Automation_Script/Deploy/pkg/ansible/cffi-2.0.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+7995ef305d7165c3f11ae07f2517e5a4f1d5c18da1376a0a9ed496336b69e5f3  Automation_Script/Deploy/pkg/ansible/cryptography-48.0.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67  Automation_Script/Deploy/pkg/ansible/jinja2-3.1.6-py3-none-any.whl
+d6dd0be5b5b189d31db7cda48b91d7e0a9795f31430b7f271219ab30f1d3ac9d  Automation_Script/Deploy/pkg/ansible/markupsafe-3.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+5fc45236b9446107ff2415ce77c807cee2862cb6fac22b8a73826d0693b0980e  Automation_Script/Deploy/pkg/ansible/packaging-26.2-py3-none-any.whl
+b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992  Automation_Script/Deploy/pkg/ansible/pycparser-3.0-py3-none-any.whl
+ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc  Automation_Script/Deploy/pkg/ansible/pyyaml-6.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+fb06b66c8da04172d9e72a21d7d06186d8919e32ae5ab5cdf5b9d920be805ac2  Automation_Script/Deploy/pkg/ansible/resolvelib-1.2.1-py3-none-any.whl
+01712c736d3c310686b4b1515c38f72190ec512c487d6850c13a11dcd628209b  Automation_Script/Deploy/pkg/mysql/libsnmp-base_5.9.4+dfsg-1.1ubuntu3.2_all.deb
+def89b069346ad9cc660d4af56a6ac3722c635446fcaf5e3f993c4e71370dc1e  Automation_Script/Deploy/pkg/mysql/libsnmp40t64_5.9.4+dfsg-1.1ubuntu3.2_amd64.deb
+99cb1c2899893b075ff56e4ed0af55669a955b49ad7fb8d8603ecdaf4ed653fb  Automation_Script/Deploy/pkg/pip/pip-26.1.1-py3-none-any.whl
+634fa0ec915e41696c4f5e416f6a76a2dccdacbf997a67a077d33e0a00e9fa32  Automation_Script/Deploy/pkg/sshpass/sshpass_1.09-1_amd64.deb

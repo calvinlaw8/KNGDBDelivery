@@ -17,7 +17,7 @@
 
 部署架构保持为 Redis 主从 + Sentinel、RabbitMQ 三节点、MongoDB `rs0` 三节点副本集、MySQL GTID 异步主从 + Keepalived VIP。
 
-> 当前正式离线载荷共 46 个包（Redis 2、RabbitMQ 19、MongoDB 9、MySQL/Keepalived 16）。四类组件均已完成测试环境真实安装、服务启动和静态健康检查；MySQL GTID 复制、Keepalived VIP、AppArmor 和 dpkg 终检通过；Keepalived 幂等重跑为 `changed=0`。Redis、RabbitMQ、MongoDB 的真实故障切换与业务读写闭环仍需独立演练，不能将本段表述为完整 HA 故障验收。
+> 当前正式离线载荷共 46 个包（Redis 2、RabbitMQ 19、MongoDB 9、MySQL/Keepalived 16）。四类组件均已完成测试环境真实安装、服务启动和静态健康检查；MySQL GTID 复制、Keepalived VIP、AppArmor 和 dpkg 终检通过；Keepalived 幂等重跑为 `changed=0`。RabbitMQ 隔离节点故障与恢复、MongoDB Primary 故障切换与恢复已有真实证据；Redis Sentinel 新 Master 切换和 MySQL 完整业务写入型 HA 仍需独立演练，不能将本段表述为完整四组件 HA 故障验收。
 
 部署节点负责执行 Ansible，数据库节点位于客户内网。安装阶段不依赖公网软件源，所有安装包均从本交付包分发。
 

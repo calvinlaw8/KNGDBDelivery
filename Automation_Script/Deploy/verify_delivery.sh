@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DELIVERY_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 PACKAGE_ROOT="${DELIVERY_ROOT}/离线安装包"
 MANIFEST="${DELIVERY_ROOT}/sha256-packages.txt"
+AUTOMATION_MANIFEST="${DELIVERY_ROOT}/sha256-automation.txt"
 COMPATIBILITY_MANIFEST="${SCRIPT_DIR}/compatibility-manifest.json"
 CONFIGURED_MODE=0
 CONFIG_FILE="${DELIVERY_CONFIG_FILE:-${DELIVERY_ROOT}/Automation_Script/Deploy/config.env}"
@@ -42,6 +43,7 @@ check_required_paths() {
     "${PACKAGE_ROOT}" \
     "${MANIFEST}" \
     "${COMPATIBILITY_MANIFEST}" \
+    "${AUTOMATION_MANIFEST}" \
     "${DELIVERY_ROOT}/兼容矩阵.md" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/init_ansible.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/validate_deb_payloads.sh" \
@@ -218,6 +220,46 @@ check_configurator() {
   [[ -f "${generated_schema}" ]] || fail "缺少生成的配置 Schema：${generated_schema}"
 }
 
+check_automation_assets() {
+  [[ -f "${AUTOMATION_MANIFEST}" ]] || {
+    fail "缺少自动化资产 SHA256 清单：${AUTOMATION_MANIFEST}"
+    return
+  }
+  local manifest_hash manifest_path package_file actual_hash
+  local manifest_paths actual_paths
+  while read -r manifest_hash manifest_path; do
+    [[ -n "${manifest_hash}" && -n "${manifest_path}" ]] || continue
+    if [[ ! "${manifest_hash}" =~ ^[0-9a-f]{64}$ ||
+          "${manifest_path}" != Automation_Script/Deploy/pkg/* ||
+          "${manifest_path}" == /* ||
+          "${manifest_path}" == *../* ||
+          "${manifest_path}" == */../* ]]; then
+      fail "自动化资产清单格式或路径非法：${manifest_hash} ${manifest_path}"
+      continue
+    fi
+    package_file="${DELIVERY_ROOT}/${manifest_path}"
+    [[ -f "${package_file}" ]] || {
+      fail "自动化资产缺失：${manifest_path}"
+      continue
+    }
+    actual_hash=$(sha256_file "${package_file}" || true)
+    [[ "${actual_hash}" == "${manifest_hash}" ]] ||
+      fail "自动化资产 SHA256 不匹配：${manifest_path}"
+  done < "${AUTOMATION_MANIFEST}"
+
+  manifest_paths=$(awk 'NF >= 2 {print $2}' "${AUTOMATION_MANIFEST}" | sort)
+  actual_paths=$(find "${DELIVERY_ROOT}/Automation_Script/Deploy/pkg" -type f -print |
+    while IFS= read -r package_file; do
+      printf '%s\n' "${package_file#${DELIVERY_ROOT}/}"
+    done | sort)
+  if [[ "${manifest_paths}" != "${actual_paths}" ]]; then
+    fail "自动化资产清单与实际 pkg 目录不一致（拒绝缺失或额重复载荷）"
+  fi
+  if [[ "$(awk 'NF >= 2 {print $2}' "${AUTOMATION_MANIFEST}" | sort | uniq -d)" != "" ]]; then
+    fail "自动化资产清单包含重复路径"
+  fi
+}
+
 check_application_assets() {
   [[ -f "${COMPATIBILITY_MANIFEST}" ]] || {
     fail "缺少应用兼容清单：${COMPATIBILITY_MANIFEST}"
@@ -300,6 +342,7 @@ if ((failures == 0)); then
   check_static_files
   check_customer_document_consistency
   check_configurator
+  check_automation_assets
   check_application_assets
 fi
 

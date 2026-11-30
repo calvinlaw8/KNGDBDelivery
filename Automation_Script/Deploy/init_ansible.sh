@@ -521,7 +521,7 @@ fi
 # 安装 Ansible（借用 pip whl 内置 pip，pip 本身不装到系统）。
 # 已有可用命令时跳过重装，避免重复卸载管理节点上正在工作的 Ansible。
 if ! command -v ansible-playbook &>/dev/null; then
-  PIP_WHL=\$(ls ${REMOTE_PKG_DIR}/pip/pip-*.whl | head -1)
+  PIP_WHL=${REMOTE_PKG_DIR}/pip/pip-26.1.1-py3-none-any.whl
   python3 "\${PIP_WHL}/pip" install \
     --no-index \
     --find-links ${REMOTE_PKG_DIR}/ansible \
