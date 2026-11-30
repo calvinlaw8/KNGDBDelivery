@@ -764,6 +764,54 @@ merge_blocks() {
     done
   fi
 }
+build_inventory() {
+  target="$1"
+  candidate="$2"
+  cp "$target" "$candidate" 2>/dev/null || : > "$candidate"
+  if [[ "$selected_count" -ne 4 ]] && grep -q '^# BEGIN DB_CLUSTER_HOSTS$' "$target" 2>/dev/null; then
+    echo "检测到旧版全局受管 hosts 块；局部操作已停止" >&2
+    exit 1
+  fi
+  if [[ "$selected_count" -eq 4 ]] && grep -Eq '^\[(redis|rabbitmq|mongodb|mysql)\]$' "$target" 2>/dev/null && ! grep -q '^# BEGIN ECOPILOT_COMPONENT ' "$target"; then
+    awk '
+      /^\[(redis|rabbitmq|mongodb|mysql|db_all:children)\]$/ { skip=1; next }
+      /^\[/ { skip=0 }
+      !skip { print }
+    ' "$candidate" > "$candidate.cleaned"
+    mv "$candidate.cleaned" "$candidate"
+  fi
+  awk -v selected="$selected" '
+    /^# BEGIN ECOPILOT_COMPONENT / {
+      component=$4
+      if ((" " selected " ") ~ (" " component " ")) skip=1
+      else skip=0
+      next
+    }
+    /^# END ECOPILOT_COMPONENT / {
+      if ((" " selected " ") ~ (" " $4 " ")) skip=0
+      next
+    }
+    !skip { print }
+  ' "$candidate" > "$candidate.cleaned"
+  mv "$candidate.cleaned" "$candidate"
+  awk '
+    /^\[db_all:children\]$/ { skip=1; next }
+    /^\[/ { if (skip) skip=0 }
+    !skip { print }
+  ' "$candidate" > "$candidate.cleaned"
+  mv "$candidate.cleaned" "$candidate"
+  for component in $selected; do
+    cat "$fragments_dir/inventory-$component" >> "$candidate"
+  done
+  printf '[db_all:children]\n' >> "$candidate"
+  for component in $selected; do
+    printf '%s\n' "$component" >> "$candidate"
+  done
+  for component in $selected; do
+    grep -Fqx "[$component]" "$candidate" ||
+      { echo "组件 inventory 缺少受管组：[$component]" >&2; exit 1; }
+  done
+}
 validate_markers() {
   file="$1"
   awk '
@@ -780,7 +828,7 @@ validate_hosts() {
   ' "$1"
 }
 merge_blocks /etc/hosts hosts /tmp/ecopilot-hosts.candidate
-merge_blocks /etc/ansible/hosts inventory /tmp/ecopilot-inventory.candidate
+build_inventory /etc/ansible/hosts /tmp/ecopilot-inventory.candidate
 validate_markers /tmp/ecopilot-hosts.candidate
 validate_markers /tmp/ecopilot-inventory.candidate
 validate_hosts /tmp/ecopilot-hosts.candidate

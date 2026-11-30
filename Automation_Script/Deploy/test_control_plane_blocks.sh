@@ -101,6 +101,43 @@ rebuild_inventory() {
   cat "$base" "$groups" > "$candidate.final"
 }
 
+build_full_inventory() {
+  local target="$1" candidate="$2" selected="$3" selected_count="$4"
+  cp "$target" "$candidate" 2>/dev/null || : > "$candidate"
+  if [[ "$selected_count" -eq 4 ]] && grep -Eq '^\[(redis|rabbitmq|mongodb|mysql)\]$' "$target" 2>/dev/null && ! grep -q '^# BEGIN ECOPILOT_COMPONENT ' "$target"; then
+    awk '
+      /^\[(redis|rabbitmq|mongodb|mysql|db_all:children)\]$/ { skip=1; next }
+      /^\[/ { skip=0 }
+      !skip { print }
+    ' "$candidate" > "$candidate.cleaned"
+    mv "$candidate.cleaned" "$candidate"
+  fi
+  awk -v selected="$selected" '
+    /^# BEGIN ECOPILOT_COMPONENT / {
+      component=$4
+      if ((" " selected " ") ~ (" " component " ")) skip=1
+      else skip=0
+      next
+    }
+    /^# END ECOPILOT_COMPONENT / {
+      if ((" " selected " ") ~ (" " $4 " ")) skip=0
+      next
+    }
+    !skip { print }
+  ' "$candidate" > "$candidate.cleaned"
+  mv "$candidate.cleaned" "$candidate"
+  for component in $selected; do
+    cat "$WORK_DIR/fragments/inventory-$component" >> "$candidate"
+  done
+  printf '[db_all:children]\n' >> "$candidate"
+  for component in $selected; do
+    printf '%s\n' "$component" >> "$candidate"
+  done
+  for component in $selected; do
+    grep -Fqx "[$component]" "$candidate" || fail "组件 inventory 缺少受管组：[$component]"
+  done
+}
+
 mkdir -p "$WORK_DIR/fragments"
 cat > "$WORK_DIR/fragments/hosts-redis" <<'EOF'
 # BEGIN ECOPILOT_COMPONENT redis
@@ -253,13 +290,12 @@ cat > "$WORK_DIR/full-inventory" <<'EOF'
 [monitoring]
 10.20.14.60
 EOF
-merge_blocks "$WORK_DIR/full-inventory" inventory "$WORK_DIR/full-inventory.candidate" 'redis rabbitmq mongodb mysql' 4
-rebuild_inventory "$WORK_DIR/full-inventory.candidate"
+build_full_inventory "$WORK_DIR/full-inventory" "$WORK_DIR/full-inventory.candidate" 'redis rabbitmq mongodb mysql' 4
 for component in redis rabbitmq mongodb mysql; do
-  assert_contains "$WORK_DIR/full-inventory.candidate.final" "[$component]"
+  assert_contains "$WORK_DIR/full-inventory.candidate" "[$component]"
 done
-assert_contains "$WORK_DIR/full-inventory.candidate.final" '[monitoring]'
-assert_contains "$WORK_DIR/full-inventory.candidate.final" '10.20.14.60'
+assert_contains "$WORK_DIR/full-inventory.candidate" '[monitoring]'
+assert_contains "$WORK_DIR/full-inventory.candidate" '10.20.14.60'
 pass '四组件全量 inventory 生成所有组件组并保留非受管内容'
 
 if grep -Fq 'exec env PYTHONDONTWRITEBYTECODE=1' "$SCRIPT_DIR/install.sh"; then
