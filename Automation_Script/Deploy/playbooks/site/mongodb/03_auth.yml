@@ -29,21 +29,26 @@
       when: inventory_hostname == mongodb_primary_ip
       run_once: true
 
-    - name: 创建 admin 账号（若不存在）
+    - name: 创建或更新 admin 账号密码
       when:
         - inventory_hostname == mongodb_primary_ip
-        - "'exists' not in admin_check.stdout"
       run_once: true
-      ansible.builtin.command:
+      ansible.builtin.shell:
         cmd: >
           mongosh admin --port {{ mongodb_port }} --quiet --norc
           --eval "
-            db.createUser({
-              user: '{{ mongodb_admin_user }}',
-              pwd: '{{ mongodb_admin_password }}',
-              roles: [{role: 'root', db: 'admin'}]
-            })
+            if (db.getUser('{{ mongodb_admin_user }}') == null) {
+              db.createUser({
+                user: '{{ mongodb_admin_user }}',
+                pwd: process.env.MONGODB_PASSWORD,
+                roles: [{role: 'root', db: 'admin'}]
+              })
+            } else {
+              db.updateUser('{{ mongodb_admin_user }}', {pwd: process.env.MONGODB_PASSWORD})
+            }
           "
+      environment:
+        MONGODB_PASSWORD: "{{ mongodb_admin_password }}"
       become: false
       no_log: true
 
