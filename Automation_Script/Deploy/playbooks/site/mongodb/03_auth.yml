@@ -181,16 +181,15 @@
       run_once: true
 
     - name: 使用认证连接验证 rs.status().ok = 1
-      ansible.builtin.command:
+      ansible.builtin.shell:
         cmd: >
-          mongosh admin --port {{ mongodb_port }} --quiet --norc
-          -u {{ mongodb_admin_user }}
-          -p
+          mongosh "$MONGODB_URI" --quiet --norc
           --eval "rs.status().ok"
-        stdin: "{{ mongodb_admin_password }}\n"
       register: rs_ok
       changed_when: false
       failed_when: rs_ok.stdout | trim != '1'
+      environment:
+        MONGODB_URI: "mongodb://{{ mongodb_admin_user | urlencode }}:{{ mongodb_admin_password | urlencode }}@127.0.0.1:{{ mongodb_port }}/admin?authSource=admin"
       become: false
       no_log: true
       when: inventory_hostname == mongodb_primary_ip

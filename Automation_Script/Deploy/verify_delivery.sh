@@ -48,6 +48,7 @@ check_required_paths() {
     "${DELIVERY_ROOT}/交付状态.md" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/init_ansible.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/validate_deb_payloads.sh" \
+    "${DELIVERY_ROOT}/Automation_Script/Deploy/test_mongodb_auth.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/test_o205_compatibility.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/playbooks"; do
     [[ -e "${path}" ]] || fail "缺少交付资产：${path}"
@@ -155,6 +156,17 @@ check_deb_metadata() {
         fail "非 amd64/all 包：${package_file}（${package_arch}）"
     done < <(find "${PACKAGE_ROOT}/${component}" -maxdepth 1 -type f -name '*.deb' -print0)
   done
+}
+
+check_mongodb_auth_channel() {
+  local test_script="${SCRIPT_DIR}/test_mongodb_auth.sh"
+  [[ -f "${test_script}" ]] || {
+    fail "缺少 MongoDB 认证传递回归脚本"
+    return
+  }
+  if ! /bin/bash "${test_script}"; then
+    fail "MongoDB 认证传递回归失败"
+  fi
 }
 
 check_static_files() {
@@ -354,6 +366,7 @@ if ((failures == 0)); then
   check_payload_layout
   check_deb_metadata
   check_static_files
+  check_mongodb_auth_channel
   check_customer_document_consistency
   check_configurator
   check_automation_assets
