@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DELIVERY_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 PACKAGE_ROOT="${DELIVERY_ROOT}/离线安装包"
 MANIFEST="${DELIVERY_ROOT}/sha256-packages.txt"
+AUTOMATION_MANIFEST="${DELIVERY_ROOT}/sha256-automation.txt"
 COMPATIBILITY_MANIFEST="${SCRIPT_DIR}/compatibility-manifest.json"
 CONFIGURED_MODE=0
 CONFIG_FILE="${DELIVERY_CONFIG_FILE:-${DELIVERY_ROOT}/Automation_Script/Deploy/config.env}"
@@ -42,7 +43,9 @@ check_required_paths() {
     "${PACKAGE_ROOT}" \
     "${MANIFEST}" \
     "${COMPATIBILITY_MANIFEST}" \
+    "${AUTOMATION_MANIFEST}" \
     "${DELIVERY_ROOT}/兼容矩阵.md" \
+    "${DELIVERY_ROOT}/交付状态.md" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/init_ansible.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/validate_deb_payloads.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/test_o205_compatibility.sh" \
@@ -175,6 +178,7 @@ check_customer_document_consistency() {
   local document old_wording
   local documents=(
     "${DELIVERY_ROOT}/README.md"
+    "${DELIVERY_ROOT}/交付状态.md"
     "${DELIVERY_ROOT}/Automation_Script/Deploy/部署向导说明.md"
     "${DELIVERY_ROOT}/版本清单与SHA256.md"
   )
@@ -182,6 +186,8 @@ check_customer_document_consistency() {
     '首次交互向导当前仍要求录入四个组件的完整拓扑'
     '首次局部部署也必须填写四个组件的完整有效拓扑'
     '首次局部录入必须等待 hosts 和 inventory 的增量合并能力完成后才会提供'
+    '四类组件 HA 故障验收完成'
+    '所有 P0 均已完成且可生产交付'
   )
 
   for document in "${documents[@]}"; do
@@ -195,6 +201,16 @@ check_customer_document_consistency() {
       fi
     done
   done
+
+  local status_document="${DELIVERY_ROOT}/交付状态.md"
+  for required in '基线版本：`v5.0.5`' '状态：候选修正版本，未完成生产现场验收' '不替代生产现场验收' 'cleanup/rebuild' '未修正 P0 前不得生产交付';
+  do
+    grep -Fq -- "${required}" "${status_document}" 2>/dev/null ||
+      fail "交付状态缺少必需口径：${required}"
+  done
+  if grep -nE '/Users/clavin|KNG-POS|KNGDBDelivery|交付[一-十]+|/var/folders' "${status_document}" >/dev/null 2>&1; then
+    fail "交付状态包含开发机、内部仓库或历史交付编号"
+  fi
 }
 
 check_configurator() {
@@ -216,6 +232,46 @@ check_configurator() {
     fail "生成的 config-v1.json 与权威 Python Schema 不一致"
   fi
   [[ -f "${generated_schema}" ]] || fail "缺少生成的配置 Schema：${generated_schema}"
+}
+
+check_automation_assets() {
+  [[ -f "${AUTOMATION_MANIFEST}" ]] || {
+    fail "缺少自动化资产 SHA256 清单：${AUTOMATION_MANIFEST}"
+    return
+  }
+  local manifest_hash manifest_path package_file actual_hash
+  local manifest_paths actual_paths
+  while read -r manifest_hash manifest_path; do
+    [[ -n "${manifest_hash}" && -n "${manifest_path}" ]] || continue
+    if [[ ! "${manifest_hash}" =~ ^[0-9a-f]{64}$ ||
+          "${manifest_path}" != Automation_Script/Deploy/pkg/* ||
+          "${manifest_path}" == /* ||
+          "${manifest_path}" == *../* ||
+          "${manifest_path}" == */../* ]]; then
+      fail "自动化资产清单格式或路径非法：${manifest_hash} ${manifest_path}"
+      continue
+    fi
+    package_file="${DELIVERY_ROOT}/${manifest_path}"
+    [[ -f "${package_file}" ]] || {
+      fail "自动化资产缺失：${manifest_path}"
+      continue
+    }
+    actual_hash=$(sha256_file "${package_file}" || true)
+    [[ "${actual_hash}" == "${manifest_hash}" ]] ||
+      fail "自动化资产 SHA256 不匹配：${manifest_path}"
+  done < "${AUTOMATION_MANIFEST}"
+
+  manifest_paths=$(awk 'NF >= 2 {print $2}' "${AUTOMATION_MANIFEST}" | sort)
+  actual_paths=$(find "${DELIVERY_ROOT}/Automation_Script/Deploy/pkg" -type f -print |
+    while IFS= read -r package_file; do
+      printf '%s\n' "${package_file#${DELIVERY_ROOT}/}"
+    done | sort)
+  if [[ "${manifest_paths}" != "${actual_paths}" ]]; then
+    fail "自动化资产清单与实际 pkg 目录不一致（拒绝缺失或额重复载荷）"
+  fi
+  if [[ "$(awk 'NF >= 2 {print $2}' "${AUTOMATION_MANIFEST}" | sort | uniq -d)" != "" ]]; then
+    fail "自动化资产清单包含重复路径"
+  fi
 }
 
 check_application_assets() {
@@ -300,6 +356,7 @@ if ((failures == 0)); then
   check_static_files
   check_customer_document_consistency
   check_configurator
+  check_automation_assets
   check_application_assets
 fi
 

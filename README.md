@@ -17,7 +17,7 @@
 
 部署架构保持为 Redis 主从 + Sentinel、RabbitMQ 三节点、MongoDB `rs0` 三节点副本集、MySQL GTID 异步主从 + Keepalived VIP。
 
-> 当前正式离线载荷共 46 个包（Redis 2、RabbitMQ 19、MongoDB 9、MySQL/Keepalived 16）。四类组件均已完成测试环境真实安装、服务启动和静态健康检查；MySQL GTID 复制、Keepalived VIP、AppArmor 和 dpkg 终检通过；Keepalived 幂等重跑为 `changed=0`。Redis、RabbitMQ、MongoDB 的真实故障切换与业务读写闭环仍需独立演练，不能将本段表述为完整 HA 故障验收。
+> 当前正式离线载荷共 46 个包（Redis 2、RabbitMQ 19、MongoDB 9、MySQL/Keepalived 16）。四类组件均已完成测试环境真实安装、服务启动和静态健康检查；MySQL GTID 复制、Keepalived VIP、AppArmor 和 dpkg 终检通过；Keepalived 幂等重跑为 `changed=0`。RabbitMQ 隔离节点故障与恢复、MongoDB Primary 故障切换与恢复已有真实证据；Redis Sentinel 新 Master 切换和 MySQL 完整业务写入型 HA 仍需独立演练，不能将本段表述为完整四组件 HA 故障验收。
 
 部署节点负责执行 Ansible，数据库节点位于客户内网。安装阶段不依赖公网软件源，所有安装包均从本交付包分发。
 
@@ -122,6 +122,8 @@ bash Automation_Script/Deploy/install.sh
 ```
 
 启动时会首先显示 SSH 主机指纹风险提示：首次连接目标主机时不人工验证指纹，该方式仅适用于受控部署网络，不建议在不可信网络中执行。终端会显示仅本机可访问的 URL 与一次性配对码；在浏览器输入配对码后，依次填写配置、执行连接预检、生成配置，并在页面的最终确认框中启动部署。网页内可用三节点拓扑生成器批量填写同网段 IP 与主机名；不同组件组可以使用不同网段，但 Redis、RabbitMQ、MongoDB 跨三层网络时必须具备双向路由、主机名解析和组件端口连通性；MySQL Keepalived VIP 使用 VRRP，三个 MySQL 节点与 VIP 原则上应位于同一二层广播域。部署执行状态显示在网页中，完整输出按阶段保存到 `.runtime/logs/`。
+
+网页工作台正常退出后，本轮向导立即结束，不会回到终端“开始录入配置”菜单重新收集并启动第二次部署。只有工作台进程启动或运行失败时，才允许继续使用终端菜单作为显式回退入口。
 
 整组录入节点时会先连续录入 3 个节点 IP，再设置主机名前缀。普通前缀例如 `redis-node`，节点输入 `1`、`2`、`3` 会生成 `redis-node1`、`redis-node2`、`redis-node3`；以数字结尾的前缀例如 `T-Redis-0`，节点输入 `1`、`2`、`3` 会生成 `T-Redis-01`、`T-Redis-02`、`T-Redis-03`。节点主机名输入项也可以直接输入完整主机名；留空前缀则逐台输入完整主机名。所有节点主机名必须唯一。
 
@@ -310,3 +312,4 @@ find 离线安装包 -type f -print0 | sort -z | xargs -0 shasum -a 256 > sha256
 ## 10. 相关文档
 
 - [版本清单与SHA256.md](版本清单与SHA256.md)
+- [交付状态.md](交付状态.md)

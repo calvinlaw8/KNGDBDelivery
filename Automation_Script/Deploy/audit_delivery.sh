@@ -48,7 +48,6 @@ check_expected_layout() {
   local path
   for path in \
     "${SCRIPT_DIR}/init_ansible.sh" \
-    "${SCRIPT_DIR}/run_test.sh" \
     "${SCRIPT_DIR}/verify_delivery.sh" \
     "${SCRIPT_DIR}/validate_deb_payloads.sh" \
     "${PLAYBOOK_ROOT}/group_vars/all.yml" \
@@ -102,6 +101,20 @@ check_runtime_git_isolation() {
   [[ -z "${unignored}" ]] || fail "未忽略的工作树包含运行时或现场配置文件"
 }
 
+check_customer_internal_files() {
+  local tracked
+  tracked=$(git -C "${DELIVERY_ROOT}" ls-files -- \
+    'Agent授权/**' \
+    '.workbuddy/**' \
+    'Automation_Script/Deploy/run_test.sh' \
+    'workbuddy意见.md' \
+    '操作日志.md' \
+    '自动化部署测试流程.md' \
+    '部署代码风险清单.md' \
+    '验收记录/**')
+  [[ -z "${tracked}" ]] || fail "Git 索引包含不应进入客户交付包的内部文件或验收记录"
+}
+
 check_expected_layout
 check_shell_syntax
 check_yaml_syntax
@@ -110,6 +123,7 @@ check_forbidden_destructive_patterns
 check_sudo_stdin_split
 check_runtime_config_isolation
 check_runtime_git_isolation
+check_customer_internal_files
 
 if ((failures > 0)); then
   printf 'RESULT: FAILED（%d 个问题，%d 个警告）\n' "${failures}" "${warnings}" >&2

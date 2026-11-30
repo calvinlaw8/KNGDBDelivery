@@ -85,6 +85,11 @@ def render_group_vars(config: Mapping[str, Any], template_dir: Path) -> Dict[str
     selected = config["deployment"]["components"]
     components = config["components"]
     secrets = config["secrets"]
+    management_user = config["ssh"]["management_user"]
+    staging_dir = "/home/{0}/pkg".format(management_user)
+    result["all.yml"] = _replace_top_level(result["all.yml"], "staging_dir", staging_dir)
+    result["mongodb.yml"] = _replace_top_level(result["mongodb.yml"], "mongodb_pkg_dir", staging_dir + "/mongodb")
+    result["mysql.yml"] = _replace_top_level(result["mysql.yml"], "mysql_pkg_dir", staging_dir + "/mysql")
 
     if "redis" in selected:
         redis = components["redis"]
