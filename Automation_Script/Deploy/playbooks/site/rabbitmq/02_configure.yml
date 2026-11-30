@@ -458,11 +458,6 @@
                   stderr={{ rabbitmq_stop_app_result.stderr | default('') | trim }}
               when: rabbitmq_stop_app_result.rc != 0
 
-            - name: 重置节点（普通加入路径）
-              ansible.builtin.command: rabbitmqctl reset
-              when: not (rabbitmq_rebuild_cluster | bool)
-              become: true
-
             - name: 等待种子节点 Erlang RPC 可达
               ansible.builtin.command: >-
                 rabbitmq-diagnostics -n rabbit@{{ rabbitmq_seed_hostname }} -q ping

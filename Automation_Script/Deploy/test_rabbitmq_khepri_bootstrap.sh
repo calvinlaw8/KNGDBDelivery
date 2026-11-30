@@ -186,4 +186,10 @@ if [[ -z "$stop_app_line" || -z "$join_line" || "$stop_app_line" -ge "$join_line
 	exit 1
 fi
 
+join_block=$(sed -n "${stop_app_line},${join_line}p" "$PLAYBOOK")
+if grep -Fq 'rabbitmqctl reset' <<<"$join_block"; then
+	printf 'FAIL: 普通部署和降级重跑不得执行 rabbitmqctl reset\n' >&2
+	exit 1
+fi
+
 printf 'PASS: RabbitMQ 健康集群可重入，重建受显式开关门控，并串行加入成员\n'
