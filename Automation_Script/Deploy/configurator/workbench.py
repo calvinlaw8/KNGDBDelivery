@@ -200,7 +200,9 @@ def refresh_current_generation_playbooks(runtime_dir: Path) -> str:
         shutil.copytree(str(current / "secrets/playbooks"), str(staging / "playbooks"))
         for directory in ("preflights", "site"):
             target = staging / "playbooks" / directory
-            shutil.rmtree(str(target))
+            if target.exists():
+                shutil.rmtree(str(target))
+            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             shutil.copytree(str(DEPLOY_DIR / "playbooks" / directory), str(target))
         publish_staging(runtime_dir, staging, generation_id)
     except (GenerationError, FileExistsError, OSError):

@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import shutil
 import socket
 import tempfile
 import threading
@@ -236,6 +237,8 @@ class WorkbenchTests(unittest.TestCase):
         previous = self.server.runtime_dir / "generations" / initial["generation_id"]
         previous_config = (previous / "secrets/config.env").read_bytes()
         previous_playbook = (previous / "secrets/playbooks/preflights/01_server_init.yml").read_bytes()
+        shutil.rmtree(str(previous / "secrets/playbooks/preflights"))
+        shutil.rmtree(str(previous / "secrets/playbooks/site"))
         self.assertEqual(
             self.request("POST", "/api/current/preflight", {"fingerprint_risk_acknowledged": True}, headers)[0],
             200,
@@ -245,7 +248,6 @@ class WorkbenchTests(unittest.TestCase):
         self.assertNotEqual(refreshed["generation_id"], initial["generation_id"])
         self.assertNotIn("RedisPass", json.dumps(refreshed))
         self.assertEqual((previous / "secrets/config.env").read_bytes(), previous_config)
-        self.assertEqual((previous / "secrets/playbooks/preflights/01_server_init.yml").read_bytes(), previous_playbook)
         current = self.server.runtime_dir / "generations" / refreshed["generation_id"]
         self.assertEqual((current / "secrets/config.env").read_bytes(), previous_config)
         self.assertIn("ECOPILOT_COMPONENT", (current / "secrets/playbooks/preflights/01_server_init.yml").read_text(encoding="utf-8"))
