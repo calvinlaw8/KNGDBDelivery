@@ -13,6 +13,30 @@ INSTALL = DEPLOY_DIR / "install.sh"
 
 
 class InstallBridgeTests(unittest.TestCase):
+    def test_headless_mode_skips_workbench_and_keeps_terminal_menu(self):
+        install_text = INSTALL.read_text(encoding="utf-8")
+        self.assertIn('HEADLESS_MODE=1', install_text)
+        self.assertIn('--headless|--no-gui', install_text)
+        script = r'''
+source "$2"
+HEADLESS_MODE=1
+if start_workbench; then
+  printf 'terminal-fallback=forbidden\n'
+  exit 0
+fi
+printf 'terminal-fallback=allowed\n'
+'''
+        completed = subprocess.run(
+            ["/bin/bash", "-c", script, "test-headless", str(tempfile.gettempdir()), str(INSTALL)],
+            cwd=str(DEPLOY_DIR.parent.parent),
+            check=False,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        self.assertIn("terminal-fallback=allowed", completed.stdout)
+
     def test_workbench_normal_exit_stops_terminal_fallback(self):
         install_text = INSTALL.read_text(encoding="utf-8")
         self.assertIn("if start_workbench; then", install_text)

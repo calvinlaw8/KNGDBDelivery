@@ -49,6 +49,19 @@
   tags: redis, redis-verify
 
   tasks:
+    - name: 查询 Sentinel 当前 Master 地址
+      ansible.builtin.shell:
+        cmd: >
+          redis-cli -p {{ sentinel_port }}
+          sentinel get-master-addr-by-name {{ sentinel_master_name }} |
+          head -n 1
+      environment:
+        REDISCLI_AUTH: "{{ redis_password }}"
+      register: sentinel_current_master
+      changed_when: false
+      no_log: true
+      run_once: true
+
     - name: 查看 Sentinel 已监控的 master
       ansible.builtin.shell:
         cmd: >
@@ -58,12 +71,12 @@
       changed_when: false
       become: true
       no_log: true
-      when: inventory_hostname == redis_master_ip
+      run_once: true
 
     - name: 显示 Sentinel 监控摘要
       ansible.builtin.debug:
         msg: "{{ sentinel_masters.stdout_lines }}"
-      when: inventory_hostname == redis_master_ip
+      run_once: true
 
     - name: 确认 Sentinel 监控的从节点数量（应 >= 2）
       ansible.builtin.shell:
@@ -75,13 +88,13 @@
       failed_when: slave_count.stdout | int < 2
       become: true
       no_log: true
-      when: inventory_hostname == redis_master_ip
+      run_once: true
 
     - name: 验证通过摘要
       ansible.builtin.debug:
         msg: >-
           Redis 集群验证通过 ✅
-          主节点: {{ redis_master_ip }}
+          主节点: {{ sentinel_current_master.stdout | trim }}
           已监控从节点数: {{ slave_count.stdout }}
           redis-server: active, redis-sentinel: active
-      when: inventory_hostname == redis_master_ip
+      run_once: true

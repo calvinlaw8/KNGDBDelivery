@@ -14,6 +14,7 @@ PENDING_STAGING_DIR=""
 PENDING_GENERATION_ID=""
 ALL_COMPONENTS=(redis rabbitmq mongodb mysql)
 SELECTED_COMPONENTS=("${ALL_COMPONENTS[@]}")
+HEADLESS_MODE=0
 
 info() { printf '\n\033[1;34m%s\033[0m\n' "$*"; }
 warn() { printf '\033[0;33m⚠ %s\033[0m\n' "$*"; }
@@ -63,6 +64,14 @@ show_legacy_config_gate() {
 
 start_workbench() {
   local python_bin
+  if [[ "${HEADLESS_MODE}" == "1" ]]; then
+    info "检测到无 GUI/headless 模式，跳过网页工作台"
+    return 1
+  fi
+  if [[ "$(uname -s 2>/dev/null || true)" == "Linux" && -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+    info "当前 Linux 环境未提供图形显示，跳过网页工作台"
+    return 1
+  fi
   python_bin="$(command -v python3 || true)"
   [[ -n "${python_bin}" ]] || die "网页配置工作台需要 Python 3；请安装 Python 3.9 或更高版本后重试"
   info "正在启动本机网页配置工作台"
@@ -753,6 +762,18 @@ redeploy_existing_configuration() {
 }
 
 main() {
+  local arg
+  for arg in "$@"; do
+    case "${arg}" in
+      --headless|--no-gui)
+        HEADLESS_MODE=1
+        ;;
+      *)
+        die "未知参数：${arg}（支持 --headless、--no-gui）"
+        ;;
+    esac
+  done
+
   [[ -t 0 && -t 1 ]] || die "install.sh 需要在交互式终端运行；请直接执行 bash Automation_Script/Deploy/install.sh"
   case "$(uname -s 2>/dev/null || true)" in
     MINGW*|MSYS*|CYGWIN*)

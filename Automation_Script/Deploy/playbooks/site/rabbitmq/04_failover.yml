@@ -84,7 +84,7 @@
 
         - name: 保存 queue leader
           ansible.builtin.set_fact:
-            rabbitmq_failover_queue_leader: "{{ rabbitmq_failover_queue.json.leader }}"
+            rabbitmq_failover_queue_leader: "{{ rabbitmq_failover_queue.json.leader | string | trim | regex_replace(\"^[\\\"']|[\\\"']$\", '') }}"
 
         - name: 生成隔离消息标识
           ansible.builtin.set_fact:
@@ -124,12 +124,24 @@
       changed_when: false
       become: true
 
+    - name: 保存当前节点名
+      ansible.builtin.set_fact:
+        rabbitmq_failover_current_node_name: "{{ rabbitmq_failover_current_node.stdout | trim | regex_replace(\"^[\\\"']|[\\\"']$\", '') }}"
+
+    - name: 验证 queue leader 可被唯一匹配
+      ansible.builtin.assert:
+        that:
+          - hostvars[rabbitmq_seed_node_ip].rabbitmq_failover_queue_leader | default('') | length > 0
+          - rabbitmq_failover_current_node_name | length > 0
+        fail_msg: "无法唯一解析 RabbitMQ quorum queue leader"
+      no_log: true
+
     - name: 停止 queue leader RabbitMQ 服务
       ansible.builtin.systemd:
         name: rabbitmq-server
         state: stopped
       when:
-        - hostvars[rabbitmq_seed_node_ip].rabbitmq_failover_queue_leader | default('') == rabbitmq_failover_current_node.stdout | trim
+        - hostvars[rabbitmq_seed_node_ip].rabbitmq_failover_queue_leader | default('') == rabbitmq_failover_current_node_name
       become: true
 
 - name: RabbitMQ H-102 leader 故障窗口验证

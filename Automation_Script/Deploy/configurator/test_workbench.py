@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import os
 import shutil
 import socket
 import tempfile
@@ -73,13 +74,23 @@ class WorkbenchTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/api/pair", {"code": self.code})[0], 401)
 
     def test_workbench_opens_its_loopback_url(self):
-        with patch("{0}.create_server".format(serve.__module__)) as create, patch("{0}.webbrowser.open".format(serve.__module__)) as open_browser:
+        with patch.dict(os.environ, {"DISPLAY": ":0"}), patch("{0}.create_server".format(serve.__module__)) as create, patch("{0}.webbrowser.open".format(serve.__module__)) as open_browser:
             server = unittest.mock.Mock()
             server.server_port = 54321
             create.return_value = (server, "pairing-code")
             server.serve_forever.side_effect = KeyboardInterrupt
             self.assertEqual(serve(), 0)
             open_browser.assert_called_once_with("http://127.0.0.1:54321/")
+            server.server_close.assert_called_once_with()
+
+    def test_workbench_does_not_open_browser_without_display(self):
+        with patch("{0}.sys.platform".format(serve.__module__), "linux"), patch.dict(os.environ, {"DISPLAY": "", "WAYLAND_DISPLAY": "", "ECOPILOT_OPEN_BROWSER": ""}, clear=False), patch("{0}.create_server".format(serve.__module__)) as create, patch("{0}.webbrowser.open".format(serve.__module__)) as open_browser:
+            server = unittest.mock.Mock()
+            server.server_port = 54321
+            create.return_value = (server, "pairing-code")
+            server.serve_forever.side_effect = KeyboardInterrupt
+            self.assertEqual(serve(), 0)
+            open_browser.assert_not_called()
             server.server_close.assert_called_once_with()
 
     def test_initial_blank_draft_keeps_deployment_actions_disabled(self):

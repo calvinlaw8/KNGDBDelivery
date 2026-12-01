@@ -12,6 +12,7 @@ import socket
 import subprocess
 import threading
 import time
+import sys
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -789,7 +790,11 @@ def serve() -> int:
     print("Workbench URL: {0}".format(url))
     print("Pairing code: {0}".format(code))
     try:
-        webbrowser.open(url)
+        can_open_browser = os.environ.get("ECOPILOT_OPEN_BROWSER") != "0"
+        if sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+            can_open_browser = False
+        if can_open_browser:
+            webbrowser.open(url)
     except Exception:
         pass
     try:

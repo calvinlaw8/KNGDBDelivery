@@ -24,6 +24,7 @@
     - name: 保存当前 Master 地址
       ansible.builtin.set_fact:
         redis_failover_is_master: "{{ (redis_failover_role.stdout_lines | first | trim) == 'master' }}"
+        redis_failover_old_master_ip: "{{ redis_master_ip }}"
 
 - name: Redis H-101 停止当前 Master
   hosts: redis
@@ -57,10 +58,21 @@
       changed_when: false
       retries: 24
       delay: 5
-      until: redis_failover_new_master.rc == 0
+      until:
+        - redis_failover_new_master.rc == 0
+        - redis_failover_new_master.stdout_lines | length >= 2
+        - (redis_failover_new_master.stdout_lines | first | trim) != redis_failover_old_master_ip
       failed_when: false
       no_log: true
+      when: not redis_failover_is_master | default(false) | bool
 
+- name: Redis H-101 确认切换并恢复全部服务
+  hosts: redis
+  gather_facts: false
+  serial: 1
+  tags: redis-failover
+
+  tasks:
     - name: 恢复全部 Redis 服务
       ansible.builtin.systemd:
         name: redis-server
@@ -68,6 +80,31 @@
         enabled: true
       become: true
 
-    - name: 清理演练提示
-      ansible.builtin.debug:
-        msg: "Redis H-101 故障窗口已结束，请核对 Sentinel 新 Master、复制状态和测试键"
+- name: Redis H-101 最终切换门禁
+  hosts: redis
+  gather_facts: false
+  tags: redis-failover
+
+  tasks:
+    - name: 查询切换后的 Sentinel Master
+      ansible.builtin.shell:
+        cmd: >
+          redis-cli -p {{ sentinel_port }}
+          sentinel get-master-addr-by-name {{ sentinel_master_name }}
+      environment:
+        REDISCLI_AUTH: "{{ redis_password }}"
+      register: redis_failover_final_master
+      changed_when: false
+      no_log: true
+      run_once: true
+
+    - name: 验证 Sentinel 已切换到新 Master
+      ansible.builtin.assert:
+        that:
+          - redis_failover_final_master.rc == 0
+          - redis_failover_final_master.stdout_lines | length >= 2
+          - (redis_failover_final_master.stdout_lines | first | trim) != redis_failover_old_master_ip
+        fail_msg: "Sentinel 未在故障窗口内切换 Redis Master"
+        success_msg: "Sentinel 已切换 Redis Master 到 {{ redis_failover_final_master.stdout_lines | first }}"
+      no_log: true
+      run_once: true
