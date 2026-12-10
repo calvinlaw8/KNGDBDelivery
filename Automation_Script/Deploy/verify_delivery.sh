@@ -50,6 +50,7 @@ check_required_paths() {
     "${DELIVERY_ROOT}/Automation_Script/Deploy/validate_deb_payloads.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/test_mongodb_auth.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/test_o205_compatibility.sh" \
+    "${DELIVERY_ROOT}/Automation_Script/Deploy/test_mysql_role_checks.sh" \
     "${DELIVERY_ROOT}/Automation_Script/Deploy/playbooks"; do
     [[ -e "${path}" ]] || fail "缺少交付资产：${path}"
   done
@@ -166,6 +167,17 @@ check_mongodb_auth_channel() {
   }
   if ! /bin/bash "${test_script}"; then
     fail "MongoDB 认证传递回归失败"
+  fi
+}
+
+check_mysql_role_checks() {
+  local test_script="${SCRIPT_DIR}/test_mysql_role_checks.sh"
+  [[ -f "${test_script}" ]] || {
+    fail "缺少 MySQL 角色与服务名回归脚本"
+    return
+  }
+  if ! /bin/bash "${test_script}"; then
+    fail "MySQL 角色与服务名回归失败"
   fi
 }
 
@@ -367,6 +379,7 @@ if ((failures == 0)); then
   check_deb_metadata
   check_static_files
   check_mongodb_auth_channel
+  check_mysql_role_checks
   check_customer_document_consistency
   check_configurator
   check_automation_assets

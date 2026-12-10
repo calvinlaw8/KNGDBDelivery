@@ -7,10 +7,25 @@
   tasks:
     - name: 检查 MySQL 服务状态
       ansible.builtin.shell:
-        cmd: systemctl is-active mysql 2>/dev/null || systemctl is-active mysqld 2>/dev/null || true
+        cmd: systemctl is-active {{ mysql_service_name }}
       register: mysql_service
       changed_when: false
+      failed_when: false
       become: true
+
+    - name: 查询当前节点只读状态
+      ansible.builtin.shell:
+        cmd: >
+          mysql --protocol=TCP --host=127.0.0.1 --port={{ mysql_port }}
+          --batch --skip-column-names
+          -u root -e "SELECT CONCAT(@@global.read_only, ',', @@global.super_read_only);"
+        environment:
+          MYSQL_PWD: "{{ mysql_root_password }}"
+      register: mysql_read_only_status
+      changed_when: false
+      failed_when: false
+      become: true
+      no_log: true
 
     - name: 检查 MySQL 可写健康文件
       ansible.builtin.stat:
@@ -39,8 +54,23 @@
     - name: 输出 H-104 不自动提升边界
       ansible.builtin.debug:
         msg:
-          - "MySQL服务状态={{ mysql_service.stdout | trim }}"
+          - "MySQL服务={{ mysql_service_name }}"
+          - "MySQL服务状态={{ mysql_service.stdout | trim | default('unknown', true) }}"
+          - "只读状态={{ mysql_read_only_status.stdout | trim | default('unavailable', true) }}"
           - "可写状态={{ (mysql_writable.stdout | trim) if (mysql_health_file.stat.exists and mysql_writable is defined) else '未部署或健康文件不存在' }}"
           - "VIP持有={{ mysql_vip_owned.rc == 0 }}"
           - "固定Primary={{ mysql_primary_ip }}"
           - "边界=VIP漂移不等于自动主从提升；不清除read_only，不自动提升副本"
+
+    - name: 校验固定 Primary H-104 状态
+      ansible.builtin.assert:
+        that:
+          - mysql_service.rc == 0
+          - mysql_service.stdout | trim == 'active'
+          - mysql_read_only_status.rc == 0
+          - not (inventory_hostname == mysql_primary_ip) or (mysql_read_only_status.stdout | trim == '0,0')
+          - not (inventory_hostname != mysql_primary_ip) or (mysql_read_only_status.stdout | trim == '1,1')
+          - mysql_health_file.stat.exists
+          - inventory_hostname != mysql_primary_ip or mysql_vip_owned.rc == 0
+          - inventory_hostname == mysql_primary_ip or mysql_vip_owned.rc != 0
+        fail_msg: "H-104 固定 Primary/VIP/只读状态校验失败；停止后续提升或切换操作"

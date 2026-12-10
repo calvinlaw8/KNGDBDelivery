@@ -100,37 +100,23 @@
             state: absent
           become: true
 
-    - name: 检查 repl 账号是否已存在
-      ansible.builtin.shell:
-        cmd: >
-          {{ mysql_client_bin }}
-          --protocol=TCP
-          --host=127.0.0.1
-          --port={{ mysql_port }}
-          -u root
-          -e "SELECT COUNT(*) FROM mysql.user WHERE User='{{ mysql_repl_user }}';"
-          | tail -1
-      register: repl_user_check
-      changed_when: false
-      become: true
-      no_log: true
+    - name: 创建精确副本来源复制账号
       when: inventory_hostname == mysql_primary_ip
-      run_once: true
-
-    - name: 创建复制账号（若不存在）
-      when:
-        - inventory_hostname == mysql_primary_ip
-        - repl_user_check.stdout | trim | int == 0
       run_once: true
       block:
         - name: 写入临时复制账号 SQL
           ansible.builtin.copy:
             dest: /run/ecopilot-mysql-replication.sql
             content: |
-              CREATE USER '{{ mysql_repl_user }}'@'%'
+              {% for replica in mysql_nodes | rejectattr('role', 'equalto', 'primary') | list %}
+              CREATE USER IF NOT EXISTS '{{ mysql_repl_user }}'@'{{ replica.ip }}'
                 IDENTIFIED WITH caching_sha2_password
                 BY '{{ mysql_repl_password | replace("'", "''") }}';
-              GRANT REPLICATION SLAVE ON *.* TO '{{ mysql_repl_user }}'@'%';
+              ALTER USER '{{ mysql_repl_user }}'@'{{ replica.ip }}'
+                IDENTIFIED WITH caching_sha2_password
+                BY '{{ mysql_repl_password | replace("'", "''") }}';
+              GRANT REPLICATION SLAVE ON *.* TO '{{ mysql_repl_user }}'@'{{ replica.ip }}';
+              {% endfor %}
               FLUSH PRIVILEGES;
             owner: root
             group: root
@@ -258,7 +244,7 @@
               --host=127.0.0.1
               --port={{ mysql_port }}
               -u root
-              -e "SET GLOBAL read_only=ON;"
+              -e "SET GLOBAL read_only=ON; SET GLOBAL super_read_only=ON; SET PERSIST super_read_only=ON;"
           changed_when: false
           become: true
           no_log: true
@@ -302,3 +288,48 @@
           ansible.builtin.debug:
             msg: >-
               {{ inventory_hostname }}: IO/SQL 线程均为 Yes ✅
+
+    - name: 确认精确复制来源账号已全部建立
+      ansible.builtin.shell:
+        cmd: >
+          {{ mysql_client_bin }}
+          --protocol=TCP
+          --host=127.0.0.1
+          --port={{ mysql_port }}
+          -u root
+          -NBe "SELECT COUNT(DISTINCT Host) FROM mysql.user
+          WHERE User='{{ mysql_repl_user }}'
+          AND Host IN ({% for replica in mysql_nodes | rejectattr('role', 'equalto', 'primary') | list %}'{{ replica.ip }}'{% if not loop.last %},{% endif %}{% endfor %});"
+      register: exact_repl_accounts
+      changed_when: false
+      become: true
+      no_log: true
+      environment:
+        MYSQL_PWD: "{{ mysql_root_password }}"
+      when: inventory_hostname == mysql_primary_ip
+      run_once: true
+
+    - name: 停止旧通配复制账号清理
+      ansible.builtin.assert:
+        that:
+          - exact_repl_accounts.stdout | trim | int == (mysql_nodes | rejectattr('role', 'equalto', 'primary') | list | length)
+        fail_msg: "精确复制来源账号未完整建立或 Replica 未全部重连；保留 repl@%，禁止继续清理"
+      when: inventory_hostname == mysql_primary_ip
+      run_once: true
+
+    - name: 清理已迁移的 repl 通配来源账号
+      ansible.builtin.shell:
+        cmd: >
+          {{ mysql_client_bin }}
+          --protocol=TCP
+          --host=127.0.0.1
+          --port={{ mysql_port }}
+          -u root
+          -e "DROP USER IF EXISTS '{{ mysql_repl_user }}'@'%'; FLUSH PRIVILEGES;"
+      changed_when: false
+      become: true
+      no_log: true
+      environment:
+        MYSQL_PWD: "{{ mysql_root_password }}"
+      when: inventory_hostname == mysql_primary_ip
+      run_once: true

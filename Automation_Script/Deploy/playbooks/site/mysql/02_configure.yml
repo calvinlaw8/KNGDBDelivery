@@ -107,7 +107,7 @@
 
           # 复制安全
           read_only            = ON
-          super_read_only      = OFF
+          super_read_only      = {{ 'OFF' if inventory_hostname == mysql_primary_ip else 'ON' }}
 
           # InnoDB
           innodb_buffer_pool_size = 512M
